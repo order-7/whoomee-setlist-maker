@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>セットリストメーカー</title>
+<meta name="claude:search" content="曲名と演奏時間を登録し、タップでセットリストに並べていくツールです。セットリスト内で曲の削除や入れ替えができ、一番下に合計演奏時間が表示されます。バンドのライブ用セットリスト作成アプリのような見た目です。">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f6f5f2;--card:#fff;--text:#1f1f1f;--sub:#6b6b6b;--line:#e2e0da;
+  --accent:#2f6fed;--accent-text:#fff;--danger:#d64545;--sel:#dce9ff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#16171a;--card:#212328;--text:#f0f0f0;--sub:#a0a3aa;--line:#33363d;
+    --accent:#5b8cff;--accent-text:#0b0c0f;--danger:#ff7070;--sel:#26365c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16171a;--card:#212328;--text:#f0f0f0;--sub:#a0a3aa;--line:#33363d;
+  --accent:#5b8cff;--accent-text:#0b0c0f;--danger:#ff7070;--sel:#26365c;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.5}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 16px}
+h2{font-size:15px;margin:0 0 10px;color:var(--sub);font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:16px}
+.row{display:flex;gap:8px;align-items:center}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+input.name{flex:1}
+input.num{width:58px;text-align:center}
+.unit{color:var(--sub);font-size:14px}
+textarea{width:100%;margin-top:8px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:8px 12px}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+button.del{color:var(--danger)}
+button.on{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.list{list-style:none;margin:0;padding:0}
+.song{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.song:first-child{border-top:none}
+.song .t{flex:1;min-width:0;cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:6px 4px;border-radius:8px}
+.song .t:active{background:var(--sel)}
+.song .t span:first-child{overflow-wrap:anywhere}
+.time{color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini{padding:4px 8px;font-size:13px}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:middle}
+tr:first-child td{border-top:none}
+tr.sel td{background:var(--sel)}
+td.no{width:24px;color:var(--sub);font-variant-numeric:tabular-nums}
+td.hd{width:38px;text-align:center;padding:4px 2px}
+.mv{display:block;width:34px;height:30px;padding:0;margin:2px 0;font-size:13px;line-height:1}
+.mv:disabled{opacity:.3;cursor:default}
+td.tm .mini{margin-top:4px;padding:6px 10px}
+#withTime{padding:0;width:18px;height:18px;vertical-align:middle;margin-right:4px}
+#set{position:relative}
+.srow{position:relative;display:flex;align-items:center;gap:8px;padding:8px 4px;border-top:1px solid var(--line);background:var(--card);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.srow:first-child{border-top:none}
+.srow .no{flex:none;width:20px;color:var(--sub);font-variant-numeric:tabular-nums}
+.srow .nm{flex:1;min-width:0;overflow-wrap:anywhere;padding:10px 0}
+.srow .tm{flex:none;text-align:right;white-space:nowrap}
+.srow .tm .mini{margin-top:4px;padding:6px 10px}
+.srow.moving{transition:transform .18s ease}
+.srow.lift{background:var(--sel);border-radius:10px;z-index:5;transition:none}
+td.nm{overflow-wrap:anywhere}
+td.tm{text-align:right;white-space:nowrap}
+td.bt{text-align:right;white-space:nowrap;width:1%}
+td.bt button{padding:6px 10px;font-size:13px;margin-left:4px}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--text);margin-top:6px;padding-top:12px;font-weight:700}
+.total .v{font-size:22px;font-variant-numeric:tabular-nums}
+.empty{color:var(--sub);font-size:14px;padding:8px 0}
+.hint{color:var(--sub);font-size:13px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>セットリストメーカー</h1>
+
+  <section>
+    <h2>曲リスト(タップでセットリストに追加)</h2>
+    <p id="msg" class="hint" style="margin:0 0 8px"></p>
+    <ul id="songs" class="list"></ul>
+  </section>
+
+  <section>
+    <h2>セットリスト</h2>
+    <div id="set"></div>
+    <p id="hint" class="hint"></p>
+    <div class="total"><span>合計演奏時間</span><span class="v" id="total">0:00</span></div>
+    <div class="row" style="margin-top:14px">
+      <label class="unit"><input type="checkbox" id="withTime">時間も含める</label>
+      <button id="copyBtn" class="primary" style="margin-left:auto">テキストでコピー</button>
+    </div>
+    <p id="copyMsg" class="hint"></p>
+    <textarea id="outText" rows="6" readonly style="display:none"></textarea>
+  </section>
+</main>
+
+<script>
+(function(){
+  var KEY="setlist-maker-v2";
+  var songs=[], setlist=[], swapIdx=null, seq=1, sheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vTlEIbbWLQWYYlbLzVpWjq7C34DDSNwQczeUtk2TlEGVSQSFqntW4rW92gH6JK06hbGFdXTxEXPqHh-/pub?output=csv";
+
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(!raw) return;
+      var d=JSON.parse(raw);
+      songs=d.songs||[]; setlist=d.setlist||[]; seq=d.seq||1;
+      setlist=setlist.filter(function(r){return songs.some(function(s){return s.id===r.id;});});
+    }catch(e){}
+  }
+  function save(){
+    try{ localStorage.setItem(KEY,JSON.stringify({songs:songs,setlist:setlist,seq:seq,url:sheetUrl})); }catch(e){}
+  }
+  function fmt(s){
+    var h=Math.floor(s/3600), m=Math.floor((s%3600)/60), r=s%60;
+    var rr=(r<10?"0":"")+r;
+    if(h>0) return h+":"+(m<10?"0":"")+m+":"+rr;
+    return m+":"+rr;
+  }
+  function el(tag,cls,text){
+    var e=document.createElement(tag);
+    if(cls) e.className=cls;
+    if(text!==undefined) e.textContent=text;
+    return e;
+  }
+
+  function render(){
+    var ul=document.getElementById("songs");
+    ul.innerHTML="";
+    var used={};
+    setlist.forEach(function(r){used[r.id]=true;});
+    var avail=songs.filter(function(s){return !used[s.id];});
+    if(!songs.length){
+      ul.appendChild(el("li","empty","まだ曲がありません。スプレッドシートに曲を追加してください。"));
+    }else if(!avail.length){
+      ul.appendChild(el("li","empty","すべての曲がセットリストに入っています。"));
+    }
+    avail.forEach(function(s){
+      var li=el("li","song");
+      var t=el("div","t");
+      t.appendChild(el("span",null,s.name));
+      t.appendChild(el("span","time",fmt(s.sec)));
+      t.onclick=function(){
+        setlist.push({id:s.id});
+        swapIdx=null; save(); render();
+      };
+      li.appendChild(t);
+      ul.appendChild(li);
+    });
+
+    var tb=document.getElementById("set");
+    tb.innerHTML="";
+    if(!setlist.length){
+      tb.appendChild(el("div","empty","登録した曲をタップすると、ここに並びます。"));
+    }
+    var total=0;
+    setlist.forEach(function(ref,i){
+      var it=songs.filter(function(x){return x.id===ref.id;})[0];
+      total+=it.sec;
+      var row=el("div","srow");
+      row.appendChild(el("div","no",String(i+1)));
+      row.appendChild(el("div","nm",it.name));
+      var tm=el("div","tm");
+      tm.appendChild(el("div","time",fmt(it.sec)));
+      var rm=el("button","mini del","削除");
+      rm.onclick=function(){
+        setlist.splice(i,1); save(); render();
+      };
+      tm.appendChild(rm);
+      row.appendChild(tm);
+      attachDrag(row,i);
+      tb.appendChild(row);
+    });
+    document.getElementById("total").textContent=fmt(total);
+    document.getElementById("hint").textContent= (setlist.length>1 ? "曲名を長押ししてから動かすと、曲順を変えられます。" : "");
+  }
+
+  var drag=null, busy=false;
+  function buzz(n){ try{ if(navigator.vibrate) navigator.vibrate(n); }catch(x){} }
+  function beginDrag(row,from,y){
+    var rows=Array.prototype.slice.call(document.getElementById("set").children);
+    var hs=rows.map(function(r){ return r.offsetHeight; });
+    var mids=rows.map(function(r){ var b=r.getBoundingClientRect(); return b.top+b.height/2; });
+    drag={row:row,rows:rows,hs:hs,mids:mids,from:from,startY:y,target:from};
+    rows.forEach(function(r,k){ if(k!==from) r.classList.add("moving"); });
+    row.classList.add("lift");
+    row.style.transform="scale(1.03)";
+    buzz(30);
+  }
+  function moveDrag(y){
+    var d=drag; if(!d) return;
+    var dy=y-d.startY, c=d.mids[d.from]+dy, t=d.from, k;
+    if(dy>0){ for(k=d.from+1;k<d.rows.length;k++){ if(c>d.mids[k]) t=k; } }
+    else { for(k=d.from-1;k>=0;k--){ if(c<d.mids[k]) t=k; } }
+    d.row.style.transform="translateY("+dy+"px) scale(1.03)";
+    if(t!==d.target){
+      d.target=t; buzz(8);
+      d.rows.forEach(function(r,j){
+        if(j===d.from) return;
+        var s=0;
+        if(t>d.from && j>d.from && j<=t) s=-d.hs[d.from];
+        else if(t<d.from && j<d.from && j>=t) s=d.hs[d.from];
+        r.style.transform=s?"translateY("+s+"px)":"";
+      });
+    }
+  }
+  function endDrag(){
+    var d=drag; if(!d) return;
+    drag=null; busy=true;
+    var from=d.from, t=d.target, off=0, k;
+    if(t>from){ for(k=from+1;k<=t;k++) off+=d.hs[k]; }
+    else if(t<from){ for(k=t;k<from;k++) off-=d.hs[k]; }
+    d.row.style.transition="transform .15s ease";
+    d.row.style.transform="translateY("+off+"px)";
+    setTimeout(function(){
+      if(t!==from){
+        var item=setlist.splice(from,1)[0];
+        setlist.splice(t,0,item);
+        save();
+      }
+      busy=false; render();
+    },160);
+  }
+  function attachDrag(row,i){
+    var timer=null, sx=0, sy=0, ly=0;
+    function cancelTimer(){ if(timer){ clearTimeout(timer); timer=null; } }
+    row.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+    row.addEventListener("touchstart",function(e){
+      if(busy||drag||e.target.closest("button")) return;
+      var t=e.touches[0]; sx=t.clientX; sy=t.clientY; ly=sy;
+      cancelTimer();
+      timer=setTimeout(function(){ timer=null; beginDrag(row,i,ly); },250);
+    },{passive:true});
+    row.addEventListener("touchmove",function(e){
+      var t=e.touches[0];
+      if(drag && drag.row===row){ e.preventDefault(); moveDrag(t.clientY); return; }
+      ly=t.clientY;
+      if(timer && (Math.abs(t.clientX-sx)>8||Math.abs(t.clientY-sy)>8)) cancelTimer();
+    },{passive:false});
+    function finish(){ cancelTimer(); if(drag && drag.row===row) endDrag(); }
+    row.addEventListener("touchend",finish);
+    row.addEventListener("touchcancel",finish);
+    row.addEventListener("mousedown",function(e){
+      if(e.button!==0||busy||drag||e.target.closest("button")) return;
+      var mx=e.clientX, my=e.clientY;
+      function mm(ev){
+        if(!drag){
+          if(Math.abs(ev.clientY-my)>3||Math.abs(ev.clientX-mx)>3){ beginDrag(row,i,my); moveDrag(ev.clientY); }
+          return;
+        }
+        moveDrag(ev.clientY);
+      }
+      function mu(){
+        document.removeEventListener("mousemove",mm);
+        document.removeEventListener("mouseup",mu);
+        if(drag && drag.row===row) endDrag();
+      }
+      document.addEventListener("mousemove",mm);
+      document.addEventListener("mouseup",mu);
+    });
+  }
+  function buildText(){
+    var withTime=document.getElementById("withTime").checked, total=0, lines=[];
+    setlist.forEach(function(ref,i){
+      var it=songs.filter(function(x){return x.id===ref.id;})[0];
+      total+=it.sec;
+      lines.push((i+1)+". "+it.name+(withTime?" ("+fmt(it.sec)+")":""));
+    });
+    if(withTime) lines.push("合計 "+fmt(total));
+    return lines.join("\n");
+  }
+  function copyText(txt){
+    function fallback(){
+      var ta=document.createElement("textarea");
+      ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      var ok=false;
+      try{ ok=document.execCommand("copy"); }catch(x){}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(txt).then(function(){return true;},function(){return fallback();});
+    }
+    return Promise.resolve(fallback());
+  }
+  function setMsg(t){ document.getElementById("msg").textContent=t; }
+  function parseTime(t){
+    var m=String(t).trim().match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+    if(!m) return null;
+    if(m[3]!==undefined) return (+m[1])*3600+(+m[2])*60+(+m[3]);
+    return (+m[1])*60+(+m[2]);
+  }
+  function parseRows(text){
+    var delim=text.indexOf("\t")>=0?"\t":",";
+    var rows=[],row=[],cur="",q=false;
+    for(var i=0;i<text.length;i++){
+      var c=text[i];
+      if(q){
+        if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; }
+        else cur+=c;
+      }else if(c==='"'){ q=true; }
+      else if(c===delim){ row.push(cur);cur=""; }
+      else if(c==="\n"||c==="\r"){
+        if(c==="\r"&&text[i+1]==="\n") i++;
+        row.push(cur);cur="";rows.push(row);row=[];
+      }else cur+=c;
+    }
+    row.push(cur); rows.push(row);
+    return rows;
+  }
+  function importText(text){
+    var rows=parseRows(text), list=[], skipped=0;
+    rows.forEach(function(r,idx){
+      var name=(r[0]||"").trim();
+      if(!name && !(r[1]||"").trim()) return;
+      var sec=parseTime(r[1]||"");
+      if(!name||sec===null||sec<=0){ if(idx>0) skipped++; return; }
+      list.push({id:0,name:name,sec:sec});
+    });
+    if(!list.length){
+      setMsg("曲を読み取れませんでした。A列に曲名、B列に「3:45」の形式で時間が入っているか確認してください。");
+      return false;
+    }
+    var oldName={};
+    songs.forEach(function(s){oldName[s.id]=s.name;});
+    list.forEach(function(s){s.id=seq++;});
+    var taken={}, newSet=[];
+    setlist.forEach(function(ref){
+      var nm=oldName[ref.id];
+      for(var k=0;k<list.length;k++){
+        if(list[k].name===nm && !taken[list[k].id]){ taken[list[k].id]=true; newSet.push({id:list[k].id}); break; }
+      }
+    });
+    var dropped=setlist.length-newSet.length;
+    songs=list; setlist=newSet; swapIdx=null;
+    save(); render();
+    setMsg(list.length+"曲を読み込みました"+(skipped?"("+skipped+"行は読み取れず除外)":"")+(dropped?"。シートに無い曲"+dropped+"曲をセットリストから外しました":"")+"。");
+    return true;
+  }
+  function loadFromUrl(url){
+    if(!url){ setMsg("URLを入力してください。"); return; }
+    setMsg("読み込み中...");
+    fetch(url).then(function(r){
+      if(!r.ok) throw new Error("status "+r.status);
+      return r.text();
+    }).then(function(t){
+      sheetUrl=url;
+      importText(t);
+    }).catch(function(){
+      setMsg("曲リストを読み込めませんでした。時間をおいて、開き直してください。");
+    });
+  }
+  document.getElementById("copyBtn").onclick=function(){
+    var msgEl=document.getElementById("copyMsg"), out=document.getElementById("outText");
+    if(!setlist.length){ msgEl.textContent="セットリストが空です。"; out.style.display="none"; return; }
+    var txt=buildText();
+    copyText(txt).then(function(ok){
+      if(ok){
+        msgEl.textContent="コピーしました。LINEなどに貼り付けてください。";
+        out.style.display="none";
+      }else{
+        msgEl.textContent="自動でコピーできませんでした。下のテキストを長押ししてコピーしてください。";
+        out.value=txt; out.style.display="block"; out.focus(); out.select();
+      }
+    });
+  };
+
+  load(); render();
+  if(sheetUrl) loadFromUrl(sheetUrl);
+})();
+</script>
+</body>
+</html>
