@@ -78,6 +78,11 @@ td.tm .mini{margin-top:4px;padding:6px 10px}
 .srow .tm .mini{margin-top:4px;padding:6px 10px}
 .srow.moving{transition:transform .18s ease}
 .srow.lift{background:var(--sel);border-radius:10px;z-index:5;transition:none}
+.song.leaving,.srow.leaving{opacity:0;max-height:0!important;padding-top:0;padding-bottom:0;border-top-width:0;transition:opacity .25s ease-in,max-height .25s ease,padding .25s ease,border-width .25s ease}
+.song.leaving .t{background:#81D8D0;color:#1f1f1f}
+.song.leaving .t .time{color:#1f1f1f}
+.srow.leaving{background:#81D8D0;color:#1f1f1f;border-radius:10px}
+.srow.leaving .no,.srow.leaving .time{color:#1f1f1f}
 td.nm{overflow-wrap:anywhere}
 td.tm{text-align:right;white-space:nowrap}
 td.bt{text-align:right;white-space:nowrap;width:1%}
@@ -159,8 +164,13 @@ td.bt button{padding:6px 10px;font-size:13px;margin-left:4px}
       t.appendChild(el("span",null,s.name));
       t.appendChild(el("span","time",fmt(s.sec)));
       t.onclick=function(){
-        setlist.push({id:s.id});
-        swapIdx=null; save(); render();
+        if(fading||busy||drag) return;
+        fading=true;
+        fadeOut(li,function(){
+          fading=false;
+          setlist.push({id:s.id});
+          swapIdx=null; save(); render();
+        });
       };
       li.appendChild(t);
       ul.appendChild(li);
@@ -182,7 +192,12 @@ td.bt button{padding:6px 10px;font-size:13px;margin-left:4px}
       tm.appendChild(el("div","time",fmt(it.sec)));
       var rm=el("button","mini del","削除");
       rm.onclick=function(){
-        setlist.splice(i,1); save(); render();
+        if(fading||busy||drag) return;
+        fading=true;
+        fadeOut(row,function(){
+          fading=false;
+          setlist.splice(i,1); save(); render();
+        });
       };
       tm.appendChild(rm);
       row.appendChild(tm);
@@ -193,7 +208,14 @@ td.bt button{padding:6px 10px;font-size:13px;margin-left:4px}
     document.getElementById("hint").textContent= (setlist.length>1 ? "曲名を長押ししてから動かすと、曲順を変えられます。" : "");
   }
 
-  var drag=null, busy=false;
+  var drag=null, busy=false, fading=false;
+  function fadeOut(node,done){
+    node.style.maxHeight=node.offsetHeight+"px";
+    node.style.overflow="hidden";
+    void node.offsetHeight;
+    node.classList.add("leaving");
+    setTimeout(done,260);
+  }
   function buzz(n){ try{ if(navigator.vibrate) navigator.vibrate(n); }catch(x){} }
   function beginDrag(row,from,y){
     var rows=Array.prototype.slice.call(document.getElementById("set").children);
